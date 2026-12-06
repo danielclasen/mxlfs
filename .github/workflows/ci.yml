@@ -183,6 +183,7 @@ jobs:
           - name: files
             tests: |
               ./tests/views.sh
+              ./tests/flowsize.sh
               ./tests/huge.sh
               ./tests/dentries.sh
               ./tests/hwpoison.sh

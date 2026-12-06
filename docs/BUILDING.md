@@ -178,6 +178,7 @@ build.
 ./dev/run.sh ./dev/vm.sh ./tests/wait.sh
 ./dev/run.sh ./dev/vm.sh ./tests/placeholder.sh
 ./dev/run.sh ./dev/vm.sh ./tests/views.sh
+./dev/run.sh ./dev/vm.sh ./tests/flowsize.sh
 ./dev/run.sh ./dev/vm.sh ./tests/huge.sh
 ./dev/run.sh ./dev/vm.sh ./tests/dentries.sh
 ./dev/run.sh ./dev/vm.sh ./tests/hwpoison.sh           # VM only: poisoned frames stay until reboot
@@ -281,10 +282,11 @@ release candidate before a change needs them.
   `go.mod` and both Dockerfiles name the same go-mxl release.
 - `vm-tests`: on both kernels, in virtme-ng, one VM per line of a group:
   `redundancy.sh` in seven format, geometry and rate variants, `wait.sh`,
-  `replace.sh` for each format, `placeholder.sh`, `views.sh`, `huge.sh`,
-  `dentries.sh`, `hwpoison.sh`, and `numa.sh` and `move.sh` in a guest
-  of two NUMA nodes. `rdma.sh`, `libmxl.sh` and `tests/cluster/` do not
-  run in CI; `installed.sh` runs in the `dkms` job.
+  `replace.sh` for each format, `placeholder.sh`, `views.sh`,
+  `flowsize.sh`, `huge.sh`, `dentries.sh`, `hwpoison.sh`, and `numa.sh`
+  and `move.sh` in a guest of two NUMA nodes. `rdma.sh`, `libmxl.sh` and
+  `tests/cluster/` do not run in CI; `installed.sh` runs in the `dkms`
+  job.
 - `distro`: the module against the Ubuntu 26.04 and Debian 13 backports
   kernel headers.
 - `between`: compiled against 6.19 and 7.1, kernels no other job pins.

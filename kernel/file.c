@@ -395,7 +395,26 @@ static ssize_t mxlfs_splice_read(struct file *in, loff_t *ppos,
 	return filemap_splice_read(in, ppos, pipe, ok, flags);
 }
 
+/*
+ * Marks a file opened under a flow's name so it never shrinks; see
+ * mxlfs_in_flow. The mark is set under i_rwsem, which a truncate holds
+ * exclusive, so a truncate has either finished, and the opener finds the
+ * new size, or finds the mark. A marked file takes no lock here.
+ */
+static int mxlfs_open(struct inode *inode, struct file *file)
+{
+	struct mxlfs_inode *mi = MXLFS_I(inode);
+
+	if (!READ_ONCE(mi->keep_size) && mxlfs_in_flow(file->f_path.dentry)) {
+		inode_lock_shared(inode);
+		WRITE_ONCE(mi->keep_size, true);
+		inode_unlock_shared(inode);
+	}
+	return 0;
+}
+
 const struct file_operations mxlfs_file_operations = {
+	.open		= mxlfs_open,
 	.read_iter	= mxlfs_read_iter,
 	.write_iter	= mxlfs_write_iter,
 	.mmap_prepare	= mxlfs_mmap_prepare,

@@ -51,6 +51,20 @@ sockets work as on tmpfs, as do `O_TMPFILE` and `rename()` with
   allocated until then stay in the file, as after ENOSPC; the size does
   not change.
 - A mapping faults SIGBUS past EOF.
+- A file in a flow directory, one whose name ends in `.mxl-flow` and
+  does not start with `.`, or in a scaffold, a directory whose name
+  starts with `.mxl-tmp-`, or in a directory in either, such as
+  `grains/`, does not shrink: `truncate` to a smaller size and an
+  `open()` with `O_TRUNC` of a non-empty file fail with EPERM, for root
+  as well. Once the file has been opened under such a name, or a shrink
+  of it there has been refused, that holds through any of its names, a
+  hard link elsewhere or a name it was moved to; any other file is held
+  only while its name is there. Writers and readers map a flow's files
+  at the size they find, and a shrunk file faults them with SIGBUS;
+  libmxl sizes the files in its scaffold, growing them from 0, before it
+  renames that to the flow's name, and never after. Growing such a file,
+  by `truncate`, `fallocate` or `write()`, and removing or renaming it
+  work as before.
 
 ### Large folios
 
@@ -103,8 +117,10 @@ refuse it, and so do `read()`, `splice()` and faults through a
 
 This lasts until the file is removed or truncated below the page; a file
 created in its place, or grown again after the truncation, does not have
-the error. [`MXLFS_IOC_MOVE`](#moving-pages-between-nodes) leaves a
-folio holding the page where it is (`MXLFS_REFUSE_POISONED`), and the
+the error. A flow's file does not shrink ([Files](#files)), so for one
+only removing it ends the error.
+[`MXLFS_IOC_MOVE`](#moving-pages-between-nodes) leaves a folio holding
+the page where it is (`MXLFS_REFUSE_POISONED`), and the
 [fold](#lazy-allocation) of a lazily sized file's pages skips a range
 holding it, so neither carries its old contents into another page. Both
 copy with machine-check-safe copies where the architecture and the CPU

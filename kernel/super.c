@@ -89,6 +89,7 @@ static struct inode *mxlfs_alloc_inode(struct super_block *sb)
 	mi->node_pages = NULL;
 	mi->pref = NUMA_NO_NODE;
 	atomic_set(&mi->holds, 0);
+	mi->keep_size = false;
 	return &mi->vfs_inode;
 }
 
