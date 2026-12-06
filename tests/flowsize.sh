@@ -26,9 +26,11 @@ check "a scaffold's files grow from 0" \
   'fallocate -l 4096 $tmp/data && truncate -s 8192 $tmp/data && fallocate -l 8192 $tmp/grains/data.0'
 fallocate -l 8192 $tmp/grains/data.1
 check "a scaffold's files do not shrink" 'eperm truncate -s 4096 $tmp/data && [ "$(size $tmp/data)" = 8192 ]'
-# Opened in the scaffold and held across the rename that publishes the
-# flow, as a writer does, then moved out of the flow: only the open in the
-# scaffold marked it.
+# An open in the scaffold marked data.1 (fallocate's, and the fd's own).
+# The fd is held across the rename that publishes the flow, as a writer
+# holds one, and the file then moves out of the flow; truncate(1) on
+# /proc/self/fd/3 reopens the dentry, now outside the flow, so only the
+# mark refuses it.
 exec 3< $tmp/grains/data.1
 mv $tmp $f
 mv $f/grains/data.1 $mnt/held
@@ -93,6 +95,7 @@ wrc=0; wait $w || wrc=$?
 cat /tmp/fr.out
 check "a libmxl reader reads on through refused truncates of the ring" \
   '[ $refused = 1 ] && [ $rrc = 0 ] && grep -q " ok=[1-9][0-9]* .* wrong_index=0 torn=0 " /tmp/fr.out'
+[ $wrc = 0 ] || cat /tmp/fw.out
 check "a libmxl writer writes on through them and exits 0" '[ $wrc = 0 ]'
 umount $mnt
 check "no report in the kernel log" '! kernel_reports'
