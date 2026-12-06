@@ -165,6 +165,7 @@ struct mxlfs_inode {
 	atomic_long_t *node_pages;
 	int pref;
 	atomic_t holds;
+	bool keep_size;		/* a flow's file, never shrunk; see mxlfs_in_flow */
 };
 
 /* file->private_data of an open file that holds its file (MXLFS_IOC_HOLD). */
@@ -186,6 +187,7 @@ long mxlfs_wanted_fail(struct file *file, struct mxlfs_wanted_fail __user *arg);
 
 /* alloc.c */
 extern const struct inode_operations mxlfs_file_inode_operations;
+bool mxlfs_in_flow(struct dentry *dentry);
 void mxlfs_walk_nodes(struct inode *inode, u64 *pages);
 long mxlfs_set_lazy(struct mxlfs_sb_info *sbi, u32 __user *arg);
 bool mxlfs_node_valid(long nid);
@@ -289,6 +291,15 @@ static inline bool mxlfs_is_flow_name(const struct qstr *name)
 
 	return name->len > n && name->name[0] != '.' &&
 	       !memcmp(name->name + name->len - n, suffix, n);
+}
+
+/* The directory libmxl builds a flow in before renaming it to its name. */
+static inline bool mxlfs_is_scaffold_name(const struct qstr *name)
+{
+	static const char prefix[] = ".mxl-tmp-";
+	const unsigned int n = sizeof(prefix) - 1;
+
+	return name->len > n && !memcmp(name->name, prefix, n);
 }
 
 /* Whether inode's holes are filled on a preferred node; see mxlfs_place. */

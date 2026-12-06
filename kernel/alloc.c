@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #include <linux/mm.h>
+#include <linux/dcache.h>
 #include <linux/delay.h>
 #include <linux/falloc.h>
 #include <linux/fsnotify.h>
@@ -483,6 +484,48 @@ static int mxlfs_fold(struct inode *inode, pgoff_t index, unsigned int order, gf
 	return err;
 }
 
+/* A flow directory, or the scaffold libmxl builds one in before renaming it. */
+static bool mxlfs_is_flow_dir(struct dentry *dir)
+{
+	struct name_snapshot name;
+	bool ret;
+
+	take_dentry_name_snapshot(&name, dir);
+	ret = mxlfs_is_flow_name(&name.name) ||
+	      mxlfs_is_scaffold_name(&name.name);
+	release_dentry_name_snapshot(&name);
+	return ret;
+}
+
+/*
+ * Whether a file belongs to a flow by its name: it is in a flow directory
+ * or a scaffold, or in a directory in one, as a grain file is in grains/.
+ * Writers and readers map a flow's files at the size they find, and a
+ * shrunk file faults them with SIGBUS, so such a file never shrinks.
+ * Opening it under such a name (mxlfs_open) or a refused shrink there
+ * (mxlfs_setattr) marks the inode keep_size, and only an open file can be
+ * mapped. The mark stays with the inode, so a hard link elsewhere or a
+ * move out of the flow does not lift it. Scaffolds count too, so a shrink
+ * in flight while the rename publishes a flow is refused whichever name it
+ * sees. libmxl sizes a flow's files once, growing them from 0 in the
+ * scaffold.
+ */
+bool mxlfs_in_flow(struct dentry *dentry)
+{
+	struct dentry *dir, *up;
+	bool in;
+
+	dir = dget_parent(dentry);
+	in = mxlfs_is_flow_dir(dir);
+	if (!in) {
+		up = dget_parent(dir);
+		in = mxlfs_is_flow_dir(up);
+		dput(up);
+	}
+	dput(dir);
+	return in;
+}
+
 static long mxlfs_allocate(struct file *file, int mode, loff_t offset,
 			   loff_t len, bool lazy)
 {
@@ -700,6 +743,14 @@ static int mxlfs_setattr(MXLFS_IDMAP *idmap, struct dentry *dentry,
 	if ((attr->ia_valid & ATTR_SIZE) && attr->ia_size != was &&
 	    (mi->view || atomic_read(&mi->view_users)))
 		return -EBUSY;
+	if ((attr->ia_valid & ATTR_SIZE) && attr->ia_size < was) {
+		/* Held exclusive, so mxlfs_open cannot mark the file meanwhile. */
+		lockdep_assert_held_write(&inode->i_rwsem);
+		if (mi->keep_size || mxlfs_in_flow(dentry)) {
+			WRITE_ONCE(mi->keep_size, true);
+			return -EPERM;
+		}
+	}
 
 	error = simple_setattr(idmap, dentry, attr);
 	if (error)
