@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/danielclasen/mxlfs/compare/v0.1.0...v0.2.0) (2026-12-06)
+
+
+### Features
+
+* **kernel:** refuse shrinking a flow's files ([#100](https://github.com/danielclasen/mxlfs/issues/100)) ([3fb530e](https://github.com/danielclasen/mxlfs/commit/3fb530eaa331a07360967415ad39b53fabc4fff3))
+
 ## [0.1.0](https://github.com/danielclasen/mxlfs/compare/v0.1.0-rc.11...v0.1.0) (2026-11-22)
 
 
