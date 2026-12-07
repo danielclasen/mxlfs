@@ -26,17 +26,15 @@ check "a scaffold's files grow from 0" \
   'fallocate -l 4096 $tmp/data && truncate -s 8192 $tmp/data && fallocate -l 8192 $tmp/grains/data.0'
 fallocate -l 8192 $tmp/grains/data.1
 check "a scaffold's files do not shrink" 'eperm truncate -s 4096 $tmp/data && [ "$(size $tmp/data)" = 8192 ]'
-# An open in the scaffold marked data.1 (fallocate's, and the fd's own).
-# The fd is held across the rename that publishes the flow, as a writer
-# holds one, and the file then moves out of the flow; truncate(1) on
-# /proc/self/fd/3 reopens the dentry, now outside the flow, so only the
-# mark refuses it.
-exec 3< $tmp/grains/data.1
+# fallocate opened data.1 in the scaffold, which marked the inode. The
+# mark is what is under test here: the file goes through the rename that
+# publishes the flow and then out of the flow, and a shrink under a name
+# outside any flow is still refused. No fd is held, since the open above
+# already set the mark; a fd opened outside a flow would not be marked.
 mv $tmp $f
 mv $f/grains/data.1 $mnt/held
-check "a file opened in the scaffold and moved out does not shrink through its fd" \
-  'eperm truncate -s 0 /proc/self/fd/3 && [ "$(size $mnt/held)" = 8192 ]'
-exec 3<&-
+check "a file opened in the scaffold and moved out does not shrink" \
+  'eperm truncate -s 0 $mnt/held && [ "$(size $mnt/held)" = 8192 ]'
 
 check "truncating a flow's data to 0 fails with EPERM" 'eperm truncate -s 0 $f/data && [ "$(size $f/data)" = 8192 ]'
 check "truncating it to a smaller size fails with EPERM" 'eperm truncate -s 1032 $f/data && [ "$(size $f/data)" = 8192 ]'
